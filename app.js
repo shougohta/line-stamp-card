@@ -312,6 +312,12 @@
         render();
         var storeParam = params.get("store");
         if (storeParam) stamp(storeParam);
+        // 検証用：?autoemail=1 で開くと、開いた直後にメールアドレスの許可画面を呼び出す
+        // （liff.init のあとはURLが展開されているので、ここで改めて読む）
+        if (new URLSearchParams(location.search).has("autoemail")) {
+          if (tokenInfo.emailPermission === "許可済み") toast("すでに許可済みのため、許可画面は出ません（連動アプリを解除すると再検証できます）");
+          else requestEmail();
+        }
       });
     })
     .catch(function (e) { fail("起動できませんでした（" + (e.code || e.message) + "）"); });
