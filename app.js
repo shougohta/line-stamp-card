@@ -299,6 +299,18 @@
   }
 
   // ---------- 起動 ----------
+  // 検証用の記録欄（?autoemail=1 のときだけ画面上部に出す）
+  function dbg(msg) {
+    if (!/autoemail/.test(location.search) && !/autoemail/.test(decodeURIComponent(location.search))) return;
+    var box = document.getElementById("dbg");
+    if (!box) {
+      box = document.createElement("pre");
+      box.id = "dbg";
+      box.style.cssText = "position:fixed;left:8px;right:8px;top:8px;z-index:99;margin:0;padding:8px 10px;background:#fff7e6;border:1px solid #f0b429;border-radius:6px;font:11px/1.5 ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;max-height:40vh;overflow:auto";
+      document.body.appendChild(box);
+    }
+    box.textContent += new Date().toLocaleTimeString("ja-JP") + " " + msg + "\n";
+  }
   function fail(msg) { app.innerHTML = '<p class="loading">' + esc(msg) + '</p>'; }
   L.init({ liffId: cfg.liffId || "mock", withLoginOnExternalBrowser: true })
     .then(function () {
@@ -314,9 +326,21 @@
         if (storeParam) stamp(storeParam);
         // 検証用：?autoemail=1 で開くと、開いた直後にメールアドレスの許可画面を呼び出す
         // （liff.init のあとはURLが展開されているので、ここで改めて読む）
-        if (new URLSearchParams(location.search).has("autoemail")) {
-          if (tokenInfo.emailPermission === "許可済み") toast("すでに許可済みのため、許可画面は出ません（連動アプリを解除すると再検証できます）");
-          else requestEmail();
+        // 何が起きたかを画面上部に残す（トーストだと見逃すため）
+        var auto = /autoemail/.test(location.search) || /autoemail/.test(decodeURIComponent(location.search));
+        dbg("URL: " + location.search);
+        dbg("autoemail: " + (auto ? "あり" : "なし") + " / メール許可: " + tokenInfo.emailPermission + " / getOS: " + L.getOS() + " / LINE内: " + L.isInClient());
+        if (auto) {
+          if (tokenInfo.emailPermission === "許可済み") dbg("→ すでに許可済みのため呼び出さない（連動アプリを解除して再検証）");
+          else {
+            dbg("→ liff.permission.requestAll() を呼び出す");
+            L.permission.requestAll().then(function () {
+              dbg("→ 成功（許可画面が閉じた）");
+              afterEmail();
+            }).catch(function (e) {
+              dbg("→ エラー: " + (e.code || "") + " " + (e.message || e));
+            });
+          }
         }
       });
     })
