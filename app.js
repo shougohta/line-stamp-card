@@ -5,7 +5,9 @@
   var L = MOCK ? window.createMockLiff(cfg) : window.liff;
   var app = document.getElementById("app");
   var profile, state, isFriend = null, justStamped = null, confirmUse = false;
-  var view = params.get("view") === "email" ? "email" : "card";
+  var VIEWS = ["email", "verify"];
+  function viewFrom(v) { return VIEWS.indexOf(v) >= 0 ? v : "card"; }
+  var view = viewFrom(params.get("view"));
   var tokenInfo = { raw: null, claims: null, emailPermission: "不明", error: null };
 
   // ---------- 保存 ----------
@@ -36,6 +38,7 @@
 
   function render() {
     if (view === "email") { renderEmail(); return; }
+    if (view === "verify") { renderVerify(); return; }
     var n = count(), goal = cfg.goal, html = "";
     if (MOCK) html += '<p class="demo">デモモードです。LINEにはつながず、端末内だけで動きます。</p>';
 
@@ -128,7 +131,7 @@
   }
   window.addEventListener("popstate", function (e) {
     if (pushed > 0) pushed--;
-    view = e.state && e.state.view === "email" ? "email" : (new URLSearchParams(location.search).get("view") === "email" ? "email" : "card");
+    view = viewFrom(e.state && e.state.view ? e.state.view : new URLSearchParams(location.search).get("view"));
     render();
   });
 
@@ -176,6 +179,84 @@
     try {
       navigator.clipboard.writeText(tokenInfo.raw).then(function () { toast("コピーしました。有効期限は1時間です"); }, function () { toast("コピーできませんでした"); });
     } catch (e) { toast("コピーできませんでした"); }
+  }
+
+  // ---------- 技術検証（?view=verify） ----------
+  // 友だちでない状態でミニアプリを開けるか、ユーザーIDが取れるか、最後に友だち追加を促せるかを確かめる画面。
+  var vlogLines = [];
+  function vlog(msg) {
+    vlogLines.push(new Date().toLocaleTimeString("ja-JP") + " " + msg);
+    var el = document.getElementById("vlog");
+    if (el) { el.textContent = vlogLines.join("\n"); el.scrollTop = el.scrollHeight; }
+  }
+  function vErr(label) {
+    return function (e) { vlog(label + " → エラー: " + ((e && e.code) || "") + " " + ((e && e.message) || e)); };
+  }
+  function renderVerify() {
+    var c = tokenInfo.claims || {};
+    var rows = [
+      ["友だち状態", isFriend === true ? "友だち" : isFriend === false ? "友だちではない" : "不明"],
+      ["ユーザーID（sub）", c.sub ? mask(c.sub, 4) : "なし"],
+      ["メールアドレス", c.email ? maskEmail(c.email) : "トークンに入っていない"],
+      ["チャネルID（aud）", c.aud ? String(c.aud) : "なし"]
+    ];
+    var html = (MOCK ? '<p class="demo">デモモードです。LINEにはつながず、端末内だけで動きます。</p>' : "") +
+      '<header class="who"><div><h1>技術検証</h1><p class="muted">友だち追加・ユーザーID・メールアドレスの許可</p></div></header>' +
+      '<section class="bonus"><dl class="kv">' +
+      rows.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join("") + '</dl></section>' +
+      '<div class="actions">' +
+      '<button class="btn sub" id="v-info">1. 起動情報を記録</button>' +
+      '<button class="btn sub" id="v-friend">2. 友だち状態を確認（getFriendship）</button>' +
+      '<button class="btn sub" id="v-email">3. メールアドレスの許可（requestAll）</button>' +
+      '<button class="btn" id="v-add">4. 友だち追加を促す（requestFriendship）</button>' +
+      (tokenInfo.raw ? '<button class="btn ghost" id="token-copy">IDトークンをコピー（検証APIに通す用）</button>' : "") +
+      '<button class="btn ghost" id="token-reload">再読み込み</button></div>' +
+      '<section><h2>記録</h2><pre id="vlog" class="vlog"></pre></section>';
+    app.innerHTML = html;
+    var el = document.getElementById("vlog");
+    el.textContent = vlogLines.join("\n");
+    on("v-info", verifyInfo);
+    on("v-friend", verifyFriend);
+    on("v-email", verifyEmail);
+    on("v-add", verifyAdd);
+    on("token-copy", copyToken);
+    on("token-reload", function () { location.reload(); });
+  }
+  function verifyInfo() {
+    var ctx = L.getContext() || {};
+    var c = tokenInfo.claims || {};
+    vlog("URL: " + location.search);
+    vlog("起動元: " + (ctx.type || "不明") + " / OS: " + L.getOS() + " / LINE内: " + L.isInClient() + " / LINE " + (L.getLineVersion() || "なし"));
+    vlog("sub: " + (c.sub ? mask(c.sub, 4) : "なし") + " / aud: " + (c.aud || "なし") + " / メール: " + (c.email ? maskEmail(c.email) : "なし"));
+  }
+  function verifyFriend() {
+    return L.getFriendship().then(function (r) {
+      isFriend = !!r.friendFlag;
+      vlog("getFriendship → friendFlag: " + r.friendFlag);
+      renderVerify();
+    }).catch(vErr("getFriendship"));
+  }
+  function verifyEmail() {
+    L.permission.query("email").then(function (r) {
+      vlog("メール許可の状態: " + r.state);
+      vlog("requestAll() を呼び出す");
+      return L.permission.requestAll().then(function () {
+        vlog("requestAll → 成功（許可画面が閉じた）");
+      });
+    }).catch(vErr("requestAll")).then(function () {
+      return readToken();
+    }).then(function () {
+      var c = tokenInfo.claims || {};
+      vlog("IDトークン: sub " + (c.sub ? mask(c.sub, 4) : "なし") + " / メール " + (c.email ? maskEmail(c.email) : "なし"));
+      return verifyFriend();
+    });
+  }
+  function verifyAdd() {
+    vlog("requestFriendship() を呼び出す");
+    L.requestFriendship().then(function () {
+      vlog("requestFriendship → 完了（追加したかは戻り値ではわからない）");
+      return verifyFriend();
+    }).catch(vErr("requestFriendship"));
   }
 
   // ---------- メールアドレスの利用許可 ----------
@@ -322,6 +403,7 @@
       }).then(function () {
         try { history.replaceState({ view: view }, "", urlFor(view)); } catch (e) {}
         render();
+        if (view === "verify") { verifyInfo(); verifyFriend(); }
         var storeParam = params.get("store");
         if (storeParam) stamp(storeParam);
         // 検証用：?autoemail=1 で開くと、開いた直後にメールアドレスの許可画面を呼び出す
