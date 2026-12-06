@@ -393,17 +393,22 @@
     box.textContent += new Date().toLocaleTimeString("ja-JP") + " " + msg + "\n";
   }
   function fail(msg) { app.innerHTML = '<p class="loading">' + esc(msg) + '</p>'; }
+  var stage = "liff.init";
   L.init({ liffId: cfg.liffId || "mock", withLoginOnExternalBrowser: true })
     .then(function () {
+      stage = "isLoggedIn";
       if (!L.isLoggedIn()) { L.login(); return; }
       // 検証画面は openid だけで動かす（profile が要る getProfile・getFriendship は開いた直後に呼ばない）
       if (view === "verify") {
+        stage = "readToken";
         return readToken().then(function () {
+          stage = "render";
           render();
           vlog("開いた直後は getProfile・getFriendship を呼んでいません（openid だけで確認するため）");
           verifyInfo();
         });
       }
+      stage = "getProfile";
       return L.getProfile().then(function (p) {
         profile = p;
         state = load();
@@ -433,5 +438,5 @@
         }
       });
     })
-    .catch(function (e) { fail("起動できませんでした（" + (e.code || e.message) + "）"); });
+    .catch(function (e) { fail("起動できませんでした（" + (e.code || "") + " " + (e.message || "") + " / 段階: " + stage + " / 版: 20261206b）"); });
 })();
