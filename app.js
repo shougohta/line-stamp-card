@@ -396,6 +396,14 @@
   L.init({ liffId: cfg.liffId || "mock", withLoginOnExternalBrowser: true })
     .then(function () {
       if (!L.isLoggedIn()) { L.login(); return; }
+      // 検証画面は openid だけで動かす（profile が要る getProfile・getFriendship は開いた直後に呼ばない）
+      if (view === "verify") {
+        return readToken().then(function () {
+          render();
+          vlog("開いた直後は getProfile・getFriendship を呼んでいません（openid だけで確認するため）");
+          verifyInfo();
+        });
+      }
       return L.getProfile().then(function (p) {
         profile = p;
         state = load();
@@ -403,7 +411,6 @@
       }).then(function () {
         try { history.replaceState({ view: view }, "", urlFor(view)); } catch (e) {}
         render();
-        if (view === "verify") { verifyInfo(); verifyFriend(); }
         var storeParam = params.get("store");
         if (storeParam) stamp(storeParam);
         // 検証用：?autoemail=1 で開くと、開いた直後にメールアドレスの許可画面を呼び出す
