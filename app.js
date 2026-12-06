@@ -228,6 +228,13 @@
     vlog("URL: " + location.search);
     vlog("起動元: " + (ctx.type || "不明") + " / OS: " + L.getOS() + " / LINE内: " + L.isInClient() + " / LINE " + (L.getLineVersion() || "なし"));
     vlog("sub: " + (c.sub ? mask(c.sub, 4) : "なし") + " / aud: " + (c.aud || "なし") + " / メール: " + (c.email ? maskEmail(c.email) : "なし"));
+    if (c.iat) vlog("トークン発行: " + new Date(c.iat * 1000).toLocaleTimeString("ja-JP") + "（いま発行されたものか）");
+    // 権限ごとの状態。granted=許可済み / prompt=未許可（必要になれば許可画面が出る） / unavailable=チャネルのScopeで無効
+    if (L.permission && L.permission.query) {
+      ["openid", "profile", "email"].forEach(function (s) {
+        L.permission.query(s).then(function (r) { vlog("権限 " + s + ": " + r.state); }, function (e) { vlog("権限 " + s + ": 確認できない（" + (e.code || e.message) + "）"); });
+      });
+    }
   }
   function verifyFriend() {
     return L.getFriendship().then(function (r) {
@@ -438,5 +445,5 @@
         }
       });
     })
-    .catch(function (e) { fail("起動できませんでした（" + (e.code || "") + " " + (e.message || "") + " / 段階: " + stage + " / 版: 20261206b）"); });
+    .catch(function (e) { fail("起動できませんでした（" + (e.code || "") + " " + (e.message || "") + " / 段階: " + stage + " / 版: 20261206c）"); });
 })();
