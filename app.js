@@ -209,6 +209,10 @@
       '<button class="btn sub" id="v-friend">2. 友だち状態を確認（getFriendship）</button>' +
       '<button class="btn sub" id="v-email">3. メールアドレスの許可（requestAll）</button>' +
       '<button class="btn" id="v-add">4. 友だち追加を促す（requestFriendship）</button>' +
+      '<h2 style="margin:12px 0 0">登録と友だち追加を1タップで</h2>' +
+      '<button class="btn sub" id="v-seq1">5. 登録（模擬1.5秒）→ 完了後に友だち追加</button>' +
+      '<button class="btn sub" id="v-seq6">6. 登録（模擬6秒）→ 完了後に友だち追加</button>' +
+      '<button class="btn sub" id="v-par">7. 友だち追加と登録（模擬3秒）を同時に</button>' +
       (tokenInfo.raw ? '<button class="btn ghost" id="token-copy">IDトークンをコピー（検証APIに通す用）</button>' : "") +
       '<button class="btn ghost" id="token-reload">再読み込み</button></div>' +
       '<section><h2>記録</h2><pre id="vlog" class="vlog"></pre></section>';
@@ -219,6 +223,9 @@
     on("v-friend", verifyFriend);
     on("v-email", verifyEmail);
     on("v-add", verifyAdd);
+    on("v-seq1", function () { verifySeq(1500); });
+    on("v-seq6", function () { verifySeq(6000); });
+    on("v-par", verifyPar);
     on("token-copy", copyToken);
     on("token-reload", function () { location.reload(); });
   }
@@ -257,6 +264,30 @@
       vlog("IDトークン: sub " + (c.sub ? mask(c.sub, 4) : "なし") + " / メール " + (c.email ? maskEmail(c.email) : "なし"));
       return verifyFriend();
     });
+  }
+  // 登録APIの代わり（待つだけ）。本番では b→dash への登録APIの呼び出しに置き換わる
+  function fakeRegister(ms) {
+    vlog("登録API（模擬）開始：" + ms / 1000 + "秒");
+    return new Promise(function (r) { setTimeout(r, ms); }).then(function () { vlog("登録API（模擬）完了"); });
+  }
+  function activation() {
+    var ua = navigator.userActivation;
+    return ua ? "（タップ直後の扱い: " + (ua.isActive ? "有効" : "切れている") + "）" : "（タップ直後の扱い: 確認できない）";
+  }
+  function callFriendship(label) {
+    vlog(label + " requestFriendship() を呼び出す " + activation());
+    var t0 = Date.now();
+    return L.requestFriendship().then(function () {
+      vlog(label + " requestFriendship → 完了（" + ((Date.now() - t0) / 1000).toFixed(1) + "秒。画面が出たか目で確認）");
+    }).catch(vErr(label + " requestFriendship"));
+  }
+  function verifySeq(ms) {
+    fakeRegister(ms).then(function () { return callFriendship("[順番]"); });
+  }
+  function verifyPar() {
+    var reg = fakeRegister(3000);
+    var fr = callFriendship("[同時]");
+    Promise.all([reg, fr]).then(function () { vlog("[同時] 両方終わった"); });
   }
   function verifyAdd() {
     vlog("requestFriendship() を呼び出す");
@@ -445,5 +476,5 @@
         }
       });
     })
-    .catch(function (e) { fail("起動できませんでした（" + (e.code || "") + " " + (e.message || "") + " / 段階: " + stage + " / 版: 20261206c）"); });
+    .catch(function (e) { fail("起動できませんでした（" + (e.code || "") + " " + (e.message || "") + " / 段階: " + stage + " / 版: 20261206d）"); });
 })();
