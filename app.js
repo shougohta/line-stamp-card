@@ -213,6 +213,11 @@
       '<button class="btn sub" id="v-seq1">5. 登録（模擬1.5秒）→ 完了後に友だち追加</button>' +
       '<button class="btn sub" id="v-seq6">6. 登録（模擬6秒）→ 完了後に友だち追加</button>' +
       '<button class="btn sub" id="v-par">7. 友だち追加と登録（模擬3秒）を同時に</button>' +
+      '<h2 style="margin:12px 0 0">トーク画面へ移る（公式アカウント: ' + esc(oaId() || "URLに oa がない") + '）</h2>' +
+      '<button class="btn sub" id="v-talk1">8. トークを開く（oaMessage・画面遷移）</button>' +
+      '<button class="btn sub" id="v-talk2">9. プロフィールを開く（ti/p・画面遷移。友だちならトーク）</button>' +
+      '<button class="btn sub" id="v-talk3">10. トークを開く（oaMessage・openWindow）</button>' +
+      '<button class="btn sub" id="v-close">11. ミニアプリを閉じる（closeWindow）</button>' +
       (tokenInfo.raw ? '<button class="btn ghost" id="token-copy">IDトークンをコピー（検証APIに通す用）</button>' : "") +
       '<button class="btn ghost" id="token-reload">再読み込み</button></div>' +
       '<section><h2>記録</h2><pre id="vlog" class="vlog"></pre></section>';
@@ -226,6 +231,10 @@
     on("v-seq1", function () { verifySeq(1500); });
     on("v-seq6", function () { verifySeq(6000); });
     on("v-par", verifyPar);
+    on("v-talk1", function () { goTalk("oaMessage", "href"); });
+    on("v-talk2", function () { goTalk("ti/p", "href"); });
+    on("v-talk3", function () { goTalk("oaMessage", "openWindow"); });
+    on("v-close", function () { vlog("closeWindow() を呼び出す"); L.closeWindow(); });
     on("token-copy", copyToken);
     on("token-reload", function () { location.reload(); });
   }
@@ -288,6 +297,18 @@
     var reg = fakeRegister(3000);
     var fr = callFriendship("[同時]");
     Promise.all([reg, fr]).then(function () { vlog("[同時] 両方終わった"); });
+  }
+  // トーク画面へ移る。公式アカウントのIDは公開リポジトリに入れず、URLの oa で渡す（例: &oa=%40xxxx）
+  function oaId() { return params.get("oa") || ""; }
+  function goTalk(kind, how) {
+    var id = oaId();
+    if (!id) { vlog("URLに oa（公式アカウントのID）がありません"); return; }
+    var url = "https://line.me/R/" + (kind === "oaMessage" ? "oaMessage/" : "ti/p/") + encodeURIComponent(id) + (kind === "oaMessage" ? "/" : "");
+    vlog(kind + " を " + how + " で開く: " + url);
+    try {
+      if (how === "openWindow") L.openWindow({ url: url, external: false });
+      else location.href = url;
+    } catch (e) { vErr(kind)(e); }
   }
   function verifyAdd() {
     vlog("requestFriendship() を呼び出す");
@@ -476,5 +497,5 @@
         }
       });
     })
-    .catch(function (e) { fail("起動できませんでした（" + (e.code || "") + " " + (e.message || "") + " / 段階: " + stage + " / 版: 20261206d）"); });
+    .catch(function (e) { fail("起動できませんでした（" + (e.code || "") + " " + (e.message || "") + " / 段階: " + stage + " / 版: 20261213a）"); });
 })();
