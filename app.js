@@ -209,6 +209,7 @@
       '<button class="btn sub" id="v-friend">2. 友だち状態を確認（getFriendship）</button>' +
       '<button class="btn sub" id="v-email">3. メールアドレスの許可（requestAll）</button>' +
       '<button class="btn" id="v-add">4. 友だち追加を促す（requestFriendship）</button>' +
+      '<button class="btn sub" id="v-add-t">4b. 友だち追加を促す（説明文：重要なお知らせ）</button>' +
       '<h2 style="margin:12px 0 0">登録と友だち追加を1タップで</h2>' +
       '<button class="btn sub" id="v-seq1">5. 登録（模擬1.5秒）→ 完了後に友だち追加</button>' +
       '<button class="btn sub" id="v-seq6">6. 登録（模擬6秒）→ 完了後に友だち追加</button>' +
@@ -228,6 +229,12 @@
     on("v-friend", verifyFriend);
     on("v-email", verifyEmail);
     on("v-add", verifyAdd);
+    on("v-add-t", function () {
+      vlog("requestFriendship({ template: importantAnnouncement }) を呼び出す");
+      L.requestFriendship({ template: { id: "importantAnnouncement" } }).then(function () {
+        vlog("requestFriendship（template付き）→ 完了");
+      }).catch(vErr("requestFriendship（template付き）"));
+    });
     on("v-seq1", function () { verifySeq(1500); });
     on("v-seq6", function () { verifySeq(6000); });
     on("v-par", verifyPar);
@@ -497,5 +504,5 @@
         }
       });
     })
-    .catch(function (e) { fail("起動できませんでした（" + (e.code || "") + " " + (e.message || "") + " / 段階: " + stage + " / 版: 20261213a）"); });
+    .catch(function (e) { fail("起動できませんでした（" + (e.code || "") + " " + (e.message || "") + " / 段階: " + stage + " / 版: 20261217a）"); });
 })();
