@@ -17,6 +17,7 @@ pre{font-size:12px;background:#f5f6f8;padding:10px;border-radius:6px;white-space
 <h1>Lambda検証</h1>
 <div id="status">準備中…</div>
 <button id="add" hidden>友だち追加</button>
+<button id="re">もう一度、友だち確認</button>
 <button id="reg" disabled>本会員登録</button>
 <pre id="log"></pre>
 
@@ -39,7 +40,8 @@ pre{font-size:12px;background:#f5f6f8;padding:10px;border-radius:6px;white-space
 
   async function checkFriend() {
     $('status').textContent = '友だち確認中…';
-    const r = await call('/friendship');
+    let r;
+    try { r = await call('/friendship'); } catch (e) { log('通信エラー: ' + e.message); $('status').textContent = '通信エラー'; return; }
     if (r.status !== 200) { $('status').textContent = 'エラー：' + (r.body.error || r.status); return; }
     $('status').textContent = r.body.friend ? '友だちです' : '友だちではありません';
     $('add').hidden = r.body.friend;
@@ -47,9 +49,17 @@ pre{font-size:12px;background:#f5f6f8;padding:10px;border-radius:6px;white-space
   }
 
   $('add').onclick = async () => {
-    await liff.requestFriendship().catch((e) => log('requestFriendship エラー: ' + e.message));
+    log('requestFriendship 呼び出し');
+    await liff.requestFriendship()
+      .then(() => log('requestFriendship 完了'))
+      .catch((e) => log('requestFriendship エラー: ' + e.message));
     await checkFriend();
   };
+  $('re').onclick = () => checkFriend();
+  // ボトムシートから戻ったとき（画面が再表示されたとき）にも確認する
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) log('画面が再表示された'); });
+  window.addEventListener('error', (e) => log('JSエラー: ' + e.message));
+  window.addEventListener('unhandledrejection', (e) => log('Promiseエラー: ' + (e.reason && e.reason.message)));
   $('reg').onclick = async () => {
     $('reg').disabled = true;
     const r = await call('/register');
