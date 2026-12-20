@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lambda検証</title>
+<style>
+body{margin:0;padding:20px;font:16px/1.6 Meiryo,"Hiragino Sans",sans-serif;color:#1a2433;background:#fff}
+h1{font-size:20px;margin:0 0 12px}
+button{display:block;width:100%;margin:10px 0;padding:14px;font:inherit;font-weight:bold;border:0;border-radius:8px;background:#0063c6;color:#fff}
+button:disabled{background:#b8c4d2}
+#status{padding:12px;border-radius:8px;background:#eef5fc;margin-bottom:8px}
+pre{font-size:12px;background:#f5f6f8;padding:10px;border-radius:6px;white-space:pre-wrap;word-break:break-all}
+</style>
+</head>
+<body>
+<h1>Lambda検証</h1>
+<div id="status">準備中…</div>
+<button id="add" hidden>友だち追加</button>
+<button id="reg" disabled>本会員登録</button>
+<pre id="log"></pre>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+{
+  const LIFF_ID = '2012129944-BdpcjHUZ';
+  const API = 'https://2p3kvdt065.execute-api.ap-northeast-1.amazonaws.com';
+  const $ = (id) => document.getElementById(id);
+  const t0 = performance.now();
+  const log = (msg) => { $('log').textContent += `[${((performance.now() - t0) / 1000).toFixed(2)}s] ${msg}\n`; };
+
+  async function call(path) {
+    const s = performance.now();
+    const res = await fetch(API + path, { method: 'POST', headers: { authorization: 'Bearer ' + liff.getIDToken() } });
+    const body = await res.json();
+    log(`${path} → HTTP ${res.status}（${Math.round(performance.now() - s)}ms）${JSON.stringify(body)}`);
+    return { status: res.status, body };
+  }
+
+  async function checkFriend() {
+    $('status').textContent = '友だち確認中…';
+    const r = await call('/friendship');
+    if (r.status !== 200) { $('status').textContent = 'エラー：' + (r.body.error || r.status); return; }
+    $('status').textContent = r.body.friend ? '友だちです' : '友だちではありません';
+    $('add').hidden = r.body.friend;
+    $('reg').disabled = false;
+  }
+
+  $('add').onclick = async () => {
+    await liff.requestFriendship().catch((e) => log('requestFriendship エラー: ' + e.message));
+    await checkFriend();
+  };
+  $('reg').onclick = async () => {
+    $('reg').disabled = true;
+    const r = await call('/register');
+    $('status').textContent = r.status === 200 ? '本会員登録しました' : 'エラー：' + (r.body.error || r.status);
+  };
+
+  liff.init({ liffId: LIFF_ID })
+    .then(() => { log('liff.init 完了'); return checkFriend(); }) // 案A：開いてすぐ確認APIを呼ぶ
+    .catch((e) => { $('status').textContent = 'エラー：' + e.message; log(e.stack || e.message); });
+}
+</script>
+</body>
+</html>
